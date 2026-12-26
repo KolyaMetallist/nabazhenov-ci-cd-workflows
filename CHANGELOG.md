@@ -7,6 +7,7 @@ All notable changes are documented here using the
 
 ### Added
 
+- Apache License 2.0 and contribution guidance.
 - Reusable Python testing workflows for requirements and pyproject projects.
 - Reusable GitHub release and pyproject version-based auto-tag workflows.
 - Helpers for Python matrix generation and changelog release notes.

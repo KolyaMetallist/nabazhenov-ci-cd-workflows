@@ -3,6 +3,7 @@
 [![GitHub Actions](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](https://docs.github.com/en/actions)
 [![Python tests](https://img.shields.io/badge/helper%20tests-Python%203.11-blue?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![Validate helpers](https://github.com/KolyaMetallist/nabazhenov-ci-cd-workflows/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/KolyaMetallist/nabazhenov-ci-cd-workflows/actions/workflows/validate.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-green.svg?style=flat-square)](LICENSE)
 
 Reusable GitHub Actions workflows for the `personal-vault-organizer` and
 `telegram-search-mcp` repositories.
@@ -101,3 +102,8 @@ release is reused.
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q .github/scripts tests
 ```
+
+## :handshake: Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and validation guidance.
+This project is licensed under the [Apache License 2.0](LICENSE).
