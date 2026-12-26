@@ -7,9 +7,9 @@ on:
         description: requirements or pyproject
         required: true
         type: string
-      python_versions:
-        description: JSON array of Python versions for requirements projects
-        default: '["3.11", "3.12", "3.13"]'
+      extras:
+        description: Comma-separated pyproject optional dependencies for test installs
+        default: dev
         type: string
 
 permissions:
@@ -22,27 +22,18 @@ jobs:
       versions: ${{ steps.versions.outputs.versions }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
       - uses: actions/checkout@v4
-        if: inputs.project_type == 'pyproject'
         with:
           repository: KolyaMetallist/nabazhenov-ci-cd-workflows
           ref: main
           path: .shared-ci
       - uses: astral-sh/setup-uv@v4
-        if: inputs.project_type == 'pyproject'
       - name: Determine Python versions
         id: versions
-        env:
-          PROJECT_TYPE: ${{ inputs.project_type }}
-          PYTHON_VERSIONS: ${{ inputs.python_versions }}
-        run: |
-          case "$PROJECT_TYPE" in
-            pyproject) python3 .shared-ci/.github/scripts/compute_python_matrix.py ;;
-            requirements)
-              python3 -c 'import json, os; versions = json.loads(os.environ["PYTHON_VERSIONS"]); assert isinstance(versions, list) and versions and all(isinstance(v, str) and v for v in versions); open(os.environ["GITHUB_OUTPUT"], "a").write("versions=" + json.dumps(versions) + "\n")'
-              ;;
-            *) echo "::error::Unsupported project_type: $PROJECT_TYPE"; exit 1 ;;
-          esac
+        run: python3 .shared-ci/.github/scripts/compute_python_matrix.py
 
   test:
     needs: matrix
@@ -75,7 +66,9 @@ jobs:
         run: uv venv .venv --python "$PYTHON_VERSION"
       - name: Install project dependencies
         if: inputs.project_type == 'pyproject'
-        run: uv pip install -e ".[pdf,dev]"
+        env:
+          PYTHON_EXTRAS: ${{ inputs.extras }}
+        run: uv pip install -e ".[${PYTHON_EXTRAS}]"
       - name: Run pytest suite
         if: inputs.project_type == 'pyproject'
         run: uv run pytest tests/ -v

@@ -39,28 +39,92 @@ class HelperTests(unittest.TestCase):
             self.assertEqual(changelog.extract_notes(path, "v0.2.0"), "### Added\n\n- Feature")
             self.assertEqual(changelog.extract_notes(path, "v1.0.0"), "")
 
-    def test_matrix_filters_versions_below_floor(self):
+    def test_matrix_uses_project_floor_and_exclusive_maximum(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "pyproject.toml").write_text(
+                '[project]\nrequires-python = ">=3.10,<3.13"\n', encoding="utf-8"
+            )
+            specifiers = matrix.read_python_specifiers(folder / "pyproject.toml")
+            output = folder / "output"
+            with (
+                patch.object(
+                    matrix,
+                    "fetch_installable_versions",
+                    return_value=[
+                        (3, 9, 13),
+                        (3, 10, 14),
+                        (3, 11, 9),
+                        (3, 12, 8),
+                        (3, 13, 0),
+                    ],
+                ),
+                patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}),
+                patch.object(matrix, "read_python_specifiers", return_value=specifiers),
+            ):
+                self.assertEqual(matrix.main(), 0)
+            self.assertEqual(
+                json.loads(output.read_text().split("=", 1)[1]),
+                ["3.10", "3.11", "3.12"],
+            )
+
+    def test_matrix_respects_excluded_minor(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / "pyproject.toml").write_text(
+                '[project]\nrequires-python = ">=3.10,<3.14,!=3.11.*"\n',
+                encoding="utf-8",
+            )
+            specifiers = matrix.read_python_specifiers(folder / "pyproject.toml")
+            output = folder / "output"
+            with (
+                patch.object(
+                    matrix,
+                    "fetch_installable_versions",
+                    return_value=[(3, 10, 14), (3, 11, 9), (3, 12, 8), (3, 13, 0)],
+                ),
+                patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}),
+                patch.object(matrix, "read_python_specifiers", return_value=specifiers),
+            ):
+                self.assertEqual(matrix.main(), 0)
+            self.assertEqual(
+                json.loads(output.read_text().split("=", 1)[1]),
+                ["3.10", "3.12", "3.13"],
+            )
+
+    def test_matrix_with_open_upper_bound_uses_all_available_minors(self):
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
             (folder / "pyproject.toml").write_text(
                 '[project]\nrequires-python = ">=3.10"\n', encoding="utf-8"
             )
-            floor = matrix.read_min_version(folder / "pyproject.toml")
+            specifiers = matrix.read_python_specifiers(folder / "pyproject.toml")
             output = folder / "output"
             with (
-                patch.object(matrix, "fetch_installable_minors", return_value=[(3, 9), (3, 10), (3, 11)]),
+                patch.object(
+                    matrix,
+                    "fetch_installable_versions",
+                    return_value=[(3, 10, 14), (3, 11, 9), (3, 12, 8)],
+                ),
                 patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}),
-                patch.object(matrix, "read_min_version", return_value=floor),
+                patch.object(matrix, "read_python_specifiers", return_value=specifiers),
             ):
                 self.assertEqual(matrix.main(), 0)
-            self.assertEqual(json.loads(output.read_text().split("=", 1)[1]), ["3.10", "3.11"])
+            self.assertEqual(
+                json.loads(output.read_text().split("=", 1)[1]),
+                ["3.10", "3.11", "3.12"],
+            )
 
     def test_requires_python_must_exist(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "pyproject.toml"
             path.write_text("[project]\n", encoding="utf-8")
             with self.assertRaises(ValueError):
-                matrix.read_min_version(path)
+                matrix.read_python_specifiers(path)
+
+    def test_rejects_unsupported_requires_python_specifier(self):
+        with self.assertRaises(ValueError):
+            matrix.parse_python_specifiers(">=3.10,~=3.11.0rc1")
 
 
 if __name__ == "__main__":

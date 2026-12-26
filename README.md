@@ -27,13 +27,26 @@ jobs:
       project_type: requirements
 ```
 
-`requirements` installs `requirements.txt`, compile-checks `scripts/` and
-`bin/vault`, and runs `unittest` against `tests/`. Set `python_versions` to a
-JSON array to override the default `["3.11", "3.12", "3.13"]`.
+Every caller declares its supported Python range in `pyproject.toml`:
 
-For `telegram-search-mcp`, set `project_type: pyproject`. This reads
-`requires-python` from `pyproject.toml`, uses uv to enumerate stable installable
-Python versions, installs `.[pdf,dev]`, and runs pytest.
+```toml
+[project]
+requires-python = ">=3.11,<3.14"
+```
+
+The workflow reads that PEP 440 range and builds a matrix of all stable,
+installable CPython minor versions whose latest patch satisfies it. A missing
+upper bound means the matrix continues through the newest stable version uv can
+install. There is no hard-coded Python version list.
+
+`project_type: requirements` still installs `requirements.txt`, compile-checks
+`scripts/` and `bin/vault`, and runs `unittest` against `tests/`; it also needs
+the `pyproject.toml` range declaration above.
+
+For packaged projects, set `project_type: pyproject`. This installs the project
+and selected optional dependencies with uv, then runs pytest. The `extras`
+input defaults to `dev`; for example, `telegram-search-mcp` uses
+`extras: pdf,dev`, and `personal-vault-organizer` uses `extras: recognition,dev`.
 
 ## :package: Releases
 
