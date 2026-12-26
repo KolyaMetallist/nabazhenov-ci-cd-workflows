@@ -1,0 +1,41 @@
+name: Reusable release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing tag to release
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: actions/checkout@v4
+        with:
+          repository: KolyaMetallist/nabazhenov-ci-cd-workflows
+          ref: main
+          path: .shared-ci
+      - name: Extract release notes
+        id: changelog
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 .shared-ci/.github/scripts/extract_changelog.py
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          HAS_NOTES: ${{ steps.changelog.outputs.has_notes }}
+        run: |
+          if [ "$HAS_NOTES" = "true" ]; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+          fi
